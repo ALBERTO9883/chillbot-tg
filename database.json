@@ -1,0 +1,50 @@
+{
+  "users": {
+    "1934676077": {
+      "name": "Carlos Acosta",
+      "username": "Carlos_Acosta1",
+      "exp": 84,
+      "level": 0,
+      "coins": 0,
+      "messages": 15,
+      "commands": 7,
+      "lastDaily": 0,
+      "banned": false,
+      "registered": 1792882521386
+    }
+  },
+  "chats": {
+    "1934676077": {
+      "name": "Carlos Acosta",
+      "isBanned": false,
+      "antilink": false,
+      "autolevelup": true
+    }
+  },
+  "settings": {
+    "lastUpdateId": 176418251,
+    "lastUpdateAt": 1792882962828
+  },
+  "stats": {
+    "main-menu.js": {
+      "total": 1,
+      "ok": 1,
+      "last": 1792882521387
+    },
+    "dl-musica.js": {
+      "total": 4,
+      "ok": 2,
+      "last": 1792882962829
+    },
+    "musica-buscar.js": {
+      "total": 6,
+      "ok": 3,
+      "last": 1792882951145
+    },
+    "main-id.js": {
+      "total": 1,
+      "ok": 1,
+      "last": 1792882826987
+    }
+  }
+}

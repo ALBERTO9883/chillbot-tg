@@ -1,0 +1,18 @@
+{
+  "name": "chillbot-telegram",
+  "version": "1.0.0",
+  "description": "ChillBot para Telegram: bot por plugins hecho con grammY, al estilo de los bots de WhatsApp",
+  "owner": "Alberto :)",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node main.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "grammy": "^1.46.0"
+  }
+}
