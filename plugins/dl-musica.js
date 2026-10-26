@@ -1,4 +1,5 @@
 import { chillapi, sacarUrl, limpiarNombre } from "../lib/chillapi.js";
+import { getBuffer, formatBytes } from "../lib/funciones.js";
 
 const SERVICIOS = {
   spotify: {
@@ -37,6 +38,8 @@ const ALIAS = {
   dz: "deezer",
 };
 
+const MAX_SUBIDA = 50 * 1024 * 1024;
+
 const handler = async (m, { chill, args, usedPrefix, command }) => {
   const s = SERVICIOS[ALIAS[command]];
   const url = sacarUrl(m, args, s.patron);
@@ -63,18 +66,24 @@ const handler = async (m, { chill, args, usedPrefix, command }) => {
   else await m.reply(info);
 
   const ext = !r.dlurl && r.m4a ? "m4a" : "mp3";
-  await chill.sendFile(
-    m.chat,
-    audio,
-    `${limpiarNombre(`${r.artista ? r.artista + " - " : ""}${r.titulo}`)}.${ext}`,
-    "",
-    m,
-    {
-      type: "audio",
-      title: r.titulo,
-      performer: r.artista,
-    },
-  );
+  const nombre = `${limpiarNombre(`${r.artista ? r.artista + " - " : ""}${r.titulo}`)}.${ext}`;
+
+  let fuente = audio;
+  try {
+    const buffer = await getBuffer(audio, { timeout: 120_000 });
+    if (buffer.length > MAX_SUBIDA) {
+      throw `📦 La canción pesa ${formatBytes(buffer.length)} y Telegram no deja que los bots suban más de 50 MB.`;
+    }
+    fuente = buffer;
+  } catch (e) {
+    if (typeof e === "string") throw e;
+  }
+
+  await chill.sendFile(m.chat, fuente, nombre, "", m, {
+    type: "audio",
+    title: r.titulo,
+    performer: r.artista,
+  });
 };
 
 handler.help = ["spotify <enlace>", "applemusic <enlace>", "deezer <enlace>"];
