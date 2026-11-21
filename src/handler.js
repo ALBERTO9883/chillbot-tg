@@ -7,15 +7,16 @@ import {
 } from "./print.js";
 import { log, c } from "./colors.js";
 import fs from "fs";
+import { AsyncLocalStorage } from "async_hooks";
 import path from "path";
 import { fileURLToPath } from "url";
 
 const ADMIN_TTL = 5 * 60_000;
-const DEFAULT_COOLDOWN = 3; // segundos entre usos del mismo comando por usuario
-const DEFAULT_CMD_EXP = 5; // experiencia por usar un comando (se cambia con handler.exp)
-const MSG_EXP = [3, 10]; // experiencia por mensaje...
-const MSG_EXP_EVERY = 30_000; // ...como máximo una vez cada 30 s por usuario (anti-spam)
-const OLD_MESSAGE = 120; // los mensajes con más de 2 min (bot apagado) no ejecutan comandos
+const DEFAULT_COOLDOWN = 3; 
+const DEFAULT_CMD_EXP = 5; 
+const MSG_EXP = [3, 10]; 
+const MSG_EXP_EVERY = 30_000; 
+const OLD_MESSAGE = 120;
 
 const DEFAULT_FAIL = {
   owner: "👑 Este comando es solo para el dueño.",
@@ -29,15 +30,6 @@ const DEFAULT_FAIL = {
 };
 const msg = (type) => global.mensajes?.[type] || DEFAULT_FAIL[type];
 
-// ───────────── Buzón de logs ─────────────
-// Sube cada error a la API (/api/logs) para que el bot de logs lo mande al grupo de WhatsApp.
-// Se suben TODOS, también los repetidos, con el contexto del mensaje. No espera ni falla: si la
-// API no responde, solo lo dice en consola.
-//
-// LA PALABRA SECRETA NO VA EN EL CÓDIGO (este repo es público). Se lee, en este orden, de:
-//   1. la variable de entorno CHILLBOT_SECRET del host, o
-//   2. el archivo logs-secreto.txt en la raíz del bot (está en .gitignore: no se sube a GitHub).
-// Si no está en ninguno de los dos, simplemente no se suben errores.
 const RAIZ_BOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 let secretoLogs = null;
 function leerSecreto() {
@@ -53,7 +45,6 @@ function leerSecreto() {
   return secretoLogs;
 }
 
-/** Tapa el token del bot y los secretos antes de que salgan del servidor */
 function taparSecretos(texto) {
   let t = String(texto ?? "");
   for (const s of [global.token, process.env.BOT_TOKEN, leerSecreto()])
@@ -89,7 +80,6 @@ const TIPOS_MENSAJE = {
   sticker: "sticker", animation: "gif", video_note: "video circular", location: "ubicación", contact: "contacto", poll: "encuesta",
 };
 
-/** Todo lo que se sabe del mensaje que provocó el error */
 function contextoDelMensaje(m) {
   if (!m) return {};
   const q = m.quoted;
@@ -111,6 +101,85 @@ function contextoDelMensaje(m) {
     citado: q ? `[${TIPOS_MENSAJE[q.mtype] || q.mtype}] ${String(q.text || "").slice(0, 350)}` : undefined,
     contexto: detalles.join(" · "),
   };
+}
+
+const contextoComando = new AsyncLocalStorage();
+const MAX_ATRAPADOS_POR_COMANDO = 10;
+
+function errorDeArgs(args) {
+  const err = args.find((a) => a instanceof Error || (a && typeof a === "object" && typeof a.message === "string" && a.stack));
+  const texto = args
+    .map((a) => (a instanceof Error ? "" : typeof a === "string" ? a : (() => { try { return JSON.stringify(a); } catch { return String(a); } })()))
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  if (err) return { err, prefijo: texto };
+  return texto ? { err: { message: texto, stack: "" }, prefijo: "" } : null;
+}
+
+function subirAtrapado(ctx, err, extra = {}) {
+  if (ctx.subidos >= MAX_ATRAPADOS_POR_COMANDO) return;
+  ctx.subidos++;
+  subirLog(
+    datosDelError(err, {
+      tipo: "atrapado",
+      comando: ctx.comando,
+      argumentos: ctx.argumentos,
+      archivo: `plugins/${ctx.nombre}`,
+      ...contextoDelMensaje(ctx.m),
+      ...extra,
+    }),
+  );
+}
+
+function alErrorEnConsola(args) {
+  const ctx = contextoComando.getStore();
+  if (!ctx || ctx.terminado) return;
+  if (typeof args[0] === "string" && args[0].startsWith("[logs]")) return;
+  const datos = errorDeArgs(args);
+  if (datos) subirAtrapado(ctx, datos.err, datos.prefijo ? { contexto: `log: ${datos.prefijo.slice(0, 200)}` } : {});
+}
+
+// log.error (src/colors.js) y console.error: se envuelven una sola vez
+if (!log.__vigilado) {
+  log.__vigilado = true;
+  const logError = log.error;
+  log.error = (...args) => {
+    logError(...args);
+    try { alErrorEnConsola(args); } catch {}
+  };
+  const consoleError = console.error;
+  console.error = (...args) => {
+    consoleError(...args);
+    try { alErrorEnConsola(args); } catch {}
+  };
+}
+
+function vigilarRespuestas(chill) {
+  if (chill.__vigiaLogs) return;
+  chill.__vigiaLogs = true;
+  const marcar = (texto) => {
+    const ctx = contextoComando.getStore();
+    if (ctx && typeof texto === "string" && /^\s*❌/.test(texto) && !ctx.respuestaError) ctx.respuestaError = texto;
+  };
+  const sendText = chill.sendText;
+  chill.sendText = function (chatId, text, ...resto) {
+    marcar(String(text ?? ""));
+    return sendText.call(this, chatId, text, ...resto);
+  };
+  const sendMessage = chill.sendMessage.bind(chill);
+  chill.sendMessage = (chatId, text, ...resto) => {
+    marcar(String(text ?? ""));
+    return sendMessage(chatId, text, ...resto);
+  };
+  if (typeof chill.react === "function") {
+    const react = chill.react;
+    chill.react = function (chatId, messageId, emoji, ...resto) {
+      const ctx = contextoComando.getStore();
+      if (ctx && emoji === "👎") ctx.reaccionError = true;
+      return react.call(this, chatId, messageId, emoji, ...resto);
+    };
+  }
 }
 
 /** El error en el formato del buzón */
@@ -154,6 +223,7 @@ function matchAction(action, data) {
 }
 
 export function createHandler({ bot, chill, plugins, db }) {
+  vigilarRespuestas(chill);
   const adminCache = new Map();
   const adminPending = new Map();
   const cooldowns = new Map();
@@ -402,8 +472,24 @@ export function createHandler({ bot, chill, plugins, db }) {
     const stats = (extra.db.data.stats[name] ??= { total: 0, ok: 0, last: 0 });
     stats.total++;
     stats.last = Date.now();
+    const ctxLog = {
+      m,
+      nombre: name,
+      comando: `${extra.usedPrefix || "/"}${extra.command}`,
+      argumentos: extra.text,
+      subidos: 0,
+    };
     try {
-      await plugin.call(chill, m, { ...extra, name, plugin });
+      await contextoComando.run(ctxLog, () => plugin.call(chill, m, { ...extra, name, plugin }));
+      ctxLog.terminado = true;
+      if (!ctxLog.subidos && (ctxLog.respuestaError || ctxLog.reaccionError)) {
+        ctxLog.subidos = -1;
+        subirAtrapado(ctxLog, { message: "El plugin atrapó un error y respondió con ❌", stack: "" }, {
+          contexto: ctxLog.respuestaError
+            ? `el bot respondió: ${ctxLog.respuestaError.replace(/\s+/g, " ").slice(0, 300)}`
+            : "el bot reaccionó 👎",
+        });
+      }
       stats.ok++;
       user.commands++;
       user.exp += Number(plugin.exp ?? DEFAULT_CMD_EXP);
@@ -414,6 +500,7 @@ export function createHandler({ bot, chill, plugins, db }) {
         ok: true,
       });
     } catch (e) {
+      ctxLog.terminado = true; 
       if (typeof e === "string") {
         printCommand({
           name,
