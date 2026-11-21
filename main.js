@@ -6,7 +6,7 @@ import { fileURLToPath } from "url";
 import { createBot, connect, disconnect, state } from "./src/connection.js";
 import { extendChill } from "./src/chill.js";
 import { PluginManager } from "./src/loader.js";
-import { createHandler } from "./src/handler.js";
+import { createHandler, subirLog } from "./src/handler.js";
 import { Database } from "./src/database.js";
 import { banner, log, c } from "./src/colors.js";
 
@@ -93,12 +93,22 @@ bot.on("my_chat_member", (ctx) => {
     .onMyChatMember(ctx)
     .catch((e) => log.error("Error en my_chat_member:", e));
 });
-bot.catch((err) =>
+bot.catch((err) => {
   log.error(
     `Error en la actualización ${err.ctx?.update?.update_id ?? ""}:`,
     err.error ?? err,
-  ),
-);
+  );
+  subirLog({
+    tipo: "proceso",
+    error: String(err.error?.message ?? err.error ?? err).split("\n")[0],
+    nombreError: err.error?.name,
+    contexto: `grammY, actualización ${err.ctx?.update?.update_id ?? "?"} (${Object.keys(err.ctx?.update || {}).filter((k) => k !== "update_id").join(", ") || "?"})`,
+    chatId: String(err.ctx?.chat?.id ?? ""),
+    usuario: String(err.ctx?.from?.id ?? ""),
+    mensaje: String(err.ctx?.message?.text ?? err.ctx?.message?.caption ?? "").slice(0, 600),
+    rastro: String(err.error?.stack || "").split("\n").slice(0, 12).join("\n"),
+  });
+});
 
 function watchLibs() {
   const dir = path.join(__dirname, "lib");
@@ -157,12 +167,20 @@ global.reiniciar = chill.restart;
 
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
-process.on("unhandledRejection", (e) => log.error("Promesa sin manejar:", e));
-process.on("uncaughtException", (e) => {
+process.on("unhandledRejection", (e) => {
+  log.error("Promesa sin manejar:", e);
+  subirLog({ tipo: "promesa", error: String(e?.message || e).split("\n")[0], nombreError: e?.name, codigo: e?.code, rastro: String(e?.stack || "").split("\n").slice(0, 12).join("\n") });
+});
+process.on("uncaughtException", async (e) => {
   log.error("Error fatal:", e);
   try {
     db.save();
   } catch {}
+  // Se intenta subir antes de cerrar, pero sin esperar más de 3 s
+  await Promise.race([
+    subirLog({ tipo: "proceso", error: `Se cayó el bot: ${String(e?.message || e).split("\n")[0]}`, nombreError: e?.name, codigo: e?.code, contexto: "el bot se reinicia solo", rastro: String(e?.stack || "").split("\n").slice(0, 12).join("\n") }),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]).catch(() => {});
   process.exit(1);
 });
 

@@ -1,0 +1,4 @@
+node_modules/
+database.json.tmp
+database.corrupta-*.json
+logs-secreto.txt
