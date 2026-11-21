@@ -6,6 +6,9 @@ import {
   rememberChat,
 } from "./print.js";
 import { log, c } from "./colors.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 const ADMIN_TTL = 5 * 60_000;
 const DEFAULT_COOLDOWN = 3; // segundos entre usos del mismo comando por usuario
@@ -25,6 +28,99 @@ const DEFAULT_FAIL = {
   error: "❌ Ocurrió un error.",
 };
 const msg = (type) => global.mensajes?.[type] || DEFAULT_FAIL[type];
+
+// ───────────── Buzón de logs ─────────────
+// Sube cada error a la API (/api/logs) para que el bot de logs lo mande al grupo de WhatsApp.
+// Se suben TODOS, también los repetidos, con el contexto del mensaje. No espera ni falla: si la
+// API no responde, solo lo dice en consola.
+//
+// LA PALABRA SECRETA NO VA EN EL CÓDIGO (este repo es público). Se lee, en este orden, de:
+//   1. la variable de entorno CHILLBOT_SECRET del host, o
+//   2. el archivo logs-secreto.txt en la raíz del bot (está en .gitignore: no se sube a GitHub).
+// Si no está en ninguno de los dos, simplemente no se suben errores.
+const RAIZ_BOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let secretoLogs = null;
+function leerSecreto() {
+  if (secretoLogs !== null) return secretoLogs;
+  secretoLogs = String(process.env.CHILLBOT_SECRET || "").trim();
+  if (!secretoLogs) {
+    try {
+      secretoLogs = fs.readFileSync(path.join(RAIZ_BOT, "logs-secreto.txt"), "utf8").trim();
+    } catch {
+      secretoLogs = "";
+    }
+  }
+  return secretoLogs;
+}
+
+/** Tapa el token del bot y los secretos antes de que salgan del servidor */
+function taparSecretos(texto) {
+  let t = String(texto ?? "");
+  for (const s of [global.token, process.env.BOT_TOKEN, leerSecreto()])
+    if (s && String(s).length >= 8) t = t.split(String(s)).join("‹oculto›");
+  return t
+    .replace(/\d{6,}:[A-Za-z0-9_-]{30,}/g, "‹token›")
+    .replace(/([?&](?:api_?key|key|token|access_token|secret|apikey)=)[^&\s"']+/gi, "$1‹oculto›");
+}
+
+export function subirLog(datos = {}) {
+  const cfg = global.logs || {};
+  const secreto = leerSecreto();
+  if (cfg.activo === false || !secreto || !datos.error) return Promise.resolve();
+  const cuerpo = { bot: cfg.nombre || global.botname || "Bot de Telegram", plataforma: "Telegram" };
+  for (const [k, v] of Object.entries(datos))
+    if (v !== undefined && v !== null && v !== "") cuerpo[k] = typeof v === "number" ? v : taparSecretos(v);
+  const api = String(global.APIs?.chillbot || "https://chillbotweb.vercel.app").replace(/\/+$/, "");
+  return fetch(`${api}/api/logs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-chillbot-secret": secreto },
+    body: JSON.stringify(cuerpo),
+    signal: AbortSignal.timeout(8000),
+  })
+    .then((r) => {
+      if (!r.ok) log.warn(`[logs] la API no aceptó el error (HTTP ${r.status})`);
+    })
+    .catch((e) => log.warn("[logs] no se pudo subir el error:", e?.message || e));
+}
+global.subirLog = subirLog;
+
+const TIPOS_MENSAJE = {
+  text: "texto", photo: "foto", video: "video", audio: "audio", voice: "nota de voz", document: "documento",
+  sticker: "sticker", animation: "gif", video_note: "video circular", location: "ubicación", contact: "contacto", poll: "encuesta",
+};
+
+/** Todo lo que se sabe del mensaje que provocó el error */
+function contextoDelMensaje(m) {
+  if (!m) return {};
+  const q = m.quoted;
+  const detalles = [
+    m.isEdited && "mensaje editado",
+    m.isForwarded && "reenviado",
+    m.threadId && `tema ${m.threadId}`,
+    m.lang && `idioma ${m.lang}`,
+    m.date && `enviado ${m.date.toISOString()}`,
+    q && q.sender && `respondía a ${q.name || q.sender}${q.username ? ` (@${q.username})` : ""}`,
+  ].filter(Boolean);
+  return {
+    usuario: m.username ? `${m.sender} (@${m.username})` : String(m.sender ?? ""),
+    nombre: m.name,
+    chat: m.isGroup ? m.chatName : m.isChannel ? `canal ${m.chatName}` : "privado",
+    chatId: String(m.chat ?? ""),
+    tipoMensaje: TIPOS_MENSAJE[m.mtype] || m.mtype,
+    mensaje: String(m.text || "").slice(0, 600),
+    citado: q ? `[${TIPOS_MENSAJE[q.mtype] || q.mtype}] ${String(q.text || "").slice(0, 350)}` : undefined,
+    contexto: detalles.join(" · "),
+  };
+}
+
+/** El error en el formato del buzón */
+const datosDelError = (e, extra = {}) => ({
+  error: String(e?.message || e).split("\n")[0],
+  nombreError: e?.name,
+  codigo: [e?.code, e?.error_code, e?.status, e?.response?.status].filter((x) => x !== undefined && x !== null).join(" · "),
+  rastro: String(e?.stack || "").split("\n").slice(0, 12).join("\n"),
+  ...extra,
+});
 
 const randomInt = (min, max) =>
   Math.floor(Math.random() * (max - min + 1)) + min;
@@ -336,6 +432,15 @@ export function createHandler({ bot, chill, plugins, db }) {
         error: e,
       });
       log.error(`plugins/${name}:`, e);
+      subirLog(
+        datosDelError(e, {
+          tipo: "comando",
+          comando: `${extra.usedPrefix || "/"}${extra.command}`,
+          argumentos: extra.text,
+          archivo: `plugins/${name}`,
+          ...contextoDelMensaje(m),
+        }),
+      );
       const detail = owner
         ? String(e?.stack || e).slice(0, 1500)
         : String(e?.message || e).slice(0, 300);
@@ -445,6 +550,16 @@ export function createHandler({ bot, chill, plugins, db }) {
             error: e,
           });
           log.error(`plugins/${name} → onAction():`, e);
+          subirLog(
+            datosDelError(e, {
+              tipo: "botón",
+              comando: `botón ${String(q.data).slice(0, 60)}`,
+              archivo: `plugins/${name}`,
+              ...contextoDelMensaje(m),
+              usuario: q.from?.username ? `${q.from.id} (@${q.from.username})` : String(q.from?.id ?? ""),
+              nombre: [q.from?.first_name, q.from?.last_name].filter(Boolean).join(" "),
+            }),
+          );
           await m.answer("❌ " + String(e?.message || e).slice(0, 180), true);
         }
       }
