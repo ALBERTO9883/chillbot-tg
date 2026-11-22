@@ -1,8 +1,9 @@
 import { chillapi } from "../lib/chillapi.js";
 
-const handler = async (m, { text, args, usedPrefix, command }) => {
+const handler = async (m, { chill, text, args, usedPrefix, command }) => {
   let destino = "es";
   let texto = text;
+
   if (args.length > 1 && /^[a-z]{2}(-[a-z]{2})?$/i.test(args[0])) {
     destino = args[0].toLowerCase();
     texto = args.slice(1).join(" ");
@@ -18,9 +19,10 @@ const handler = async (m, { text, args, usedPrefix, command }) => {
     q: texto.slice(0, 5000),
     a: destino,
   });
-  await m.reply(`🌐 *Traducción* (${r.de} → ${r.a})\n\n${r.traducido}`, {
-    parse_mode: null,
-  });
+  await m.reply(
+    `🌐 *Traducción* (${r.de} → ${r.a})\n\n${chill.nt(r.traducido)}`,
+    { parse_mode: null },
+  );
 };
 
 handler.help = ["traducir <texto>", "traducir <idioma> <texto>"];

@@ -4,7 +4,6 @@ import { log } from "./colors.js";
 
 const ROOT = () => ({ users: {}, chats: {}, settings: {}, stats: {} });
 
-// Campos por defecto. Si agregas uno nuevo aquí, los usuarios viejos lo reciben solos.
 export const USER_DEFAULTS = () => ({
   name: "",
   username: "",
@@ -15,6 +14,7 @@ export const USER_DEFAULTS = () => ({
   commands: 0,
   lastDaily: 0,
   banned: false,
+  lang: "",
   registered: Date.now(),
 });
 

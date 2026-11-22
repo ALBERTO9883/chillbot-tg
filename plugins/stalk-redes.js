@@ -21,8 +21,8 @@ const handler = async (m, { chill, text, usedPrefix, command }) => {
   if (esTT) {
     const e = r.estadisticas || {};
     cap = `🕵️ *TikTok: @${r.usuario}*${r.verificado ? " ✅" : ""}${r.privado ? " · 🔒" : ""}${r.enVivo ? " · 🔴 EN VIVO" : ""}
-👤 ${r.apodo || ""}${r.region ? ` · 🌍 ${r.region}` : ""}
-${r.bio ? `📝 ${r.bio.slice(0, 300)}\n` : ""}
+👤 ${chill.nt(r.apodo || "")}${r.region ? ` · 🌍 ${r.region}` : ""}
+${r.bio ? `📝 ${chill.nt(r.bio.slice(0, 300))}\n` : ""}
 👥 Seguidores: *${fmt(e.seguidores ?? 0)}*
 ➕ Siguiendo: *${fmt(e.siguiendo ?? 0)}*
 ❤️ Likes: *${fmt(e.likes ?? 0)}*
@@ -30,8 +30,8 @@ ${r.bio ? `📝 ${r.bio.slice(0, 300)}\n` : ""}
     foto = r.avatar;
   } else {
     cap = `🕵️ *Instagram: @${r.usuario}*${r.verificado ? " ✅" : ""}${r.privado ? " · 🔒 privada" : ""}
-👤 ${r.nombre || ""}
-${r.bio ? `📝 ${r.bio.slice(0, 300)}\n` : ""}${r.enlace ? `🔗 ${r.enlace}\n` : ""}
+👤 ${chill.nt(r.nombre || "")}
+${r.bio ? `📝 ${chill.nt(r.bio.slice(0, 300))}\n` : ""}${r.enlace ? `🔗 ${r.enlace}\n` : ""}
 👥 Seguidores: *${fmt(r.seguidores ?? 0)}*
 ➕ Siguiendo: *${fmt(r.siguiendo ?? 0)}*
 📸 Publicaciones: *${fmt(r.publicaciones ?? 0)}*`;

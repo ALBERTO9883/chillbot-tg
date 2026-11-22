@@ -1,6 +1,6 @@
 import { chillapi } from "../lib/chillapi.js";
 
-const handler = async (m, { text, usedPrefix, command }) => {
+const handler = async (m, { chill, text, usedPrefix, command }) => {
   if (!text)
     throw `✳️ Escribe la canción (y el artista mejora el resultado).\n📌 Ejemplo: *${usedPrefix + command} one more time daft punk*`;
 
@@ -11,7 +11,8 @@ const handler = async (m, { text, usedPrefix, command }) => {
   const dur = r.duracion
     ? `${Math.floor(r.duracion / 60)}:${String(Math.round(r.duracion % 60)).padStart(2, "0")}`
     : "";
-  const cabeza = `🎵 ${r.titulo}\n👤 ${r.artista}${r.album ? `\n💿 ${r.album}` : ""}${dur ? ` · ⏱️ ${dur}` : ""}`;
+  const cabeza = `🎵 ${chill.nt(r.titulo)}\n👤 ${chill.nt(r.artista)}${r.album ? `\n💿 ${chill.nt(r.album)}` : ""}${dur ? ` · ⏱️ ${dur}` : ""}`;
+
   const letra =
     r.letra ||
     (r.versos?.length ? r.versos.map((v) => v.texto).join("\n") : "");
@@ -21,7 +22,9 @@ const handler = async (m, { text, usedPrefix, command }) => {
       { parse_mode: null },
     );
 
-  await m.reply(`${cabeza}\n\n${letra.trim()}`, { parse_mode: null });
+  await chill.sinTraducir(() =>
+    m.reply(`${cabeza}\n\n${letra.trim()}`, { parse_mode: null }),
+  );
 };
 
 handler.help = ["letra <canción>"];

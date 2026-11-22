@@ -1,9 +1,9 @@
-// Fotos: carpeta media/menu (jpg, png, webp) y/o global.menuImagenes en config.js
 import fs from "fs";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { teclado } from "../src/chill.js";
+import { selectorIdioma, nt } from "../src/idioma.js";
 import { getRole, progressBar } from "../lib/levelling.js";
 import { runtime, formatBytes, formatNumber } from "../lib/funciones.js";
 
@@ -27,9 +27,8 @@ const SECCIONES = [
   ["owner", "👑", "Dueño"],
 ];
 
-// ── Imágenes ──
-const fileIds = new Map(); // imagen → file_id (cada foto se sube a Telegram una sola vez)
-const ultima = new Map(); // chat → última foto mostrada (para no repetir al navegar)
+const fileIds = new Map();
+const ultima = new Map();
 
 function imagenes() {
   let locales = [];
@@ -133,7 +132,7 @@ function textoInicio({ name, user, isOwner, db, secs }) {
 │ 📅 *Fecha:* ${fecha}
 ╰──────────────
 ╭─❍ *USUARIO*
-│ 👤 *Nombre:* ${name}${isOwner ? " 👑" : ""}
+│ 👤 *Nombre:* ${nt(name)}${isOwner ? " 👑" : ""}
 │ 🏅 *Rango:* ${getRole(user.level)}
 │ ⭐ *Nivel:* ${user.level} · ${progressBar(user.level, user.exp, 8)}
 │ 💰 *${global.moneda}:* ${formatNumber(user.coins)}
@@ -156,7 +155,7 @@ function textoSeccion(secs, i) {
   let cuerpo = "";
   for (let k = 0; k < s.comandos.length; k++) {
     const linea = `│ ◦ /${s.comandos[k]}\n`;
-    // el texto de una foto tiene límite de 1024 caracteres
+
     if ((cabeza + cuerpo + linea + pie).length > 990) {
       cuerpo += `│ … y ${s.comandos.length - k} más en /menucompleto\n`;
       break;
@@ -198,11 +197,15 @@ function menuCompleto(secs, usedPrefix) {
   return txt + `\n_Prefijos: ${[global.prefix].flat().join("  ")}_`;
 }
 
-// ── Comando ──
 const handler = async (
   m,
   { chill, plugins, user, db, isOwner, usedPrefix, command },
 ) => {
+  if (command === "start" && !user.lang) {
+    const s = selectorIdioma(m.sender, "start");
+    return chill.sinTraducir(() => m.reply(s.texto, s.extra));
+  }
+
   const secs = secciones(plugins, isOwner);
   if (command === "menucompleto" || command === "allmenu")
     return m.reply(menuCompleto(secs, usedPrefix));
@@ -221,7 +224,6 @@ const handler = async (
   guardarId(img, sent);
 };
 
-// ── Botones ──
 handler.action = /^menu:([\w-]+):(-?\d+)$/;
 handler.onAction = async (m, { chill, plugins, user, db, isOwner, match }) => {
   const [, tag, uid] = match;

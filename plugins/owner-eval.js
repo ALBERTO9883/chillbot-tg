@@ -1,7 +1,3 @@
-// Consola del dueño directamente desde Telegram:
-//   > código      ejecuta JavaScript         (ej: > m.reply('hola'))
-//   => expresión  ejecuta y muestra el valor (ej: => db.data.users)
-//   $ comando     ejecuta en la terminal     (ej: $ ls)
 import util from "util";
 import { exec } from "child_process";
 import { createRequire } from "module";
@@ -58,9 +54,10 @@ const handler = async (m, extra) => {
 };
 
 handler.customPrefix = /^(=?> |\$ )/;
+handler.traducir = false;
 handler.command = /(?:)/;
 handler.owner = true;
-handler.silent = true; // a los demás no les contesta nada
+handler.silent = true;
 handler.typing = false;
 handler.cooldown = 0;
 handler.exp = 0;

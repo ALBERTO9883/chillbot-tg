@@ -1,5 +1,3 @@
-// chill.sendText, chill.reply, chill.sendFile, chill.sendButtons, chill.teclado, chill.editText,
-// chill.editPhoto, chill.react, chill.downloadFile
 import fs from "fs";
 import path from "path";
 import { InputFile, GrammyError } from "grammy";
@@ -14,11 +12,6 @@ const isParseError = (e) =>
 const isThreadError = (e) => isApi400(e, /thread not found/i);
 const isNotModified = (e) => isApi400(e, /message is not modified/i);
 
-/**
- * parse_mode sin definir → el texto se escribe con formato estilo WhatsApp (*negrita*, _cursiva_...)
- * parse_mode: 'HTML' o 'MarkdownV2' → se manda tal cual
- * parse_mode: null → texto plano, sin formato
- */
 function prepare(text, extra = {}) {
   const e = { ...extra };
   if (e.parse_mode === undefined) {
@@ -101,6 +94,17 @@ export function sniff(buf) {
   return { ext: "bin", type: "document" };
 }
 
+const NT = "\u2063";
+function balancearMarcas(parts) {
+  let abierto = false;
+  return parts.map((p) => {
+    let t = abierto ? NT + p : p;
+    abierto = (t.split(NT).length - 1) % 2 === 1;
+    if (abierto) t += NT;
+    return t;
+  });
+}
+
 export async function fetchBuffer(url, { timeout = 60_000, ...opts } = {}) {
   const res = await fetch(url, {
     ...opts,
@@ -111,12 +115,6 @@ export async function fetchBuffer(url, { timeout = 60_000, ...opts } = {}) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-/**
- * Botones en formato de la Bot API (sirve con cualquier librería):
- *   teclado([['✅ Sí', 'accion:si'], ['❌ No', 'accion:no']])            → un botón por fila
- *   teclado([[['A', 'a'], ['B', 'b']], [['🌐 Web', 'https://...']]])  → varias filas
- * Si el segundo valor empieza con http se crea un botón de enlace.
- */
 export function teclado(botones = []) {
   const filas = Array.isArray(botones[0]?.[0])
     ? botones
@@ -147,6 +145,7 @@ export function extendChill(chill, bot) {
         const { message_thread_id, ...rest } = extra;
         return sendChunk(chatId, text, rest);
       }
+
       if (isParseError(e) && p.extra.parse_mode)
         return chill.sendMessage(chatId, text, plain(p.extra));
       throw e;
@@ -156,7 +155,7 @@ export function extendChill(chill, bot) {
   chill.sendText = async (chatId, text, extra = {}) => {
     let value = String(text ?? "");
     if (!value.trim()) value = "(vacío)";
-    const parts = splitText(value);
+    const parts = balancearMarcas(splitText(value));
     let last;
     for (let i = 0; i < parts.length; i++) {
       const opts = { ...extra };
@@ -187,11 +186,6 @@ export function extendChill(chill, bot) {
     }
   };
 
-  /**
-   * Cambia la foto y/o el texto de un mensaje con foto del bot (ideal para menús con botones).
-   * source: Buffer, ruta, URL o file_id. Si es null solo cambia el texto.
-   * Devuelve el mensaje editado (o null si no había nada que cambiar).
-   */
   chill.editPhoto = async (
     chatId,
     messageId,
@@ -234,7 +228,6 @@ export function extendChill(chill, bot) {
     }
   };
 
-  /** Reacciona a un mensaje (solo emojis permitidos por Telegram: 👍 ❤ 🔥 🎉 😁 🤔 👀 ⚡ 💯 ...). */
   chill.react = (chatId, messageId, emoji = "👍") =>
     chill
       .setMessageReaction(
@@ -244,7 +237,6 @@ export function extendChill(chill, bot) {
       )
       .catch(() => null);
 
-  /** Descarga un archivo de Telegram por su file_id y lo devuelve como Buffer (máx. 20 MB por límite de Telegram). */
   chill.downloadFile = async (fileId) => {
     let file;
     try {
@@ -256,15 +248,12 @@ export function extendChill(chill, bot) {
         );
       throw e;
     }
+
     if (path.isAbsolute(file.file_path) && fs.existsSync(file.file_path))
       return fs.promises.readFile(file.file_path);
     return fetchBuffer(`${bot.apiRoot}/file/bot${bot.token}/${file.file_path}`);
   };
 
-  /**
-   * Envía un archivo detectando el tipo automáticamente.
-   * chill.sendFile(m.chat, buffer | ruta | url | file_id, 'nombre.ext', 'texto', m, { type, ptt, asDocument })
-   */
   chill.sendFile = async (
     chatId,
     source,
@@ -312,6 +301,7 @@ export function extendChill(chill, bot) {
       return await chill[method](chatId, input, opts);
     } catch (e) {
       const bad = e instanceof GrammyError && e.error_code === 400;
+
       if (bad && typeof input === "string" && /^https?:\/\//i.test(input)) {
         const buf = await fetchBuffer(input);
         return chill.sendFile(
@@ -325,6 +315,7 @@ export function extendChill(chill, bot) {
       }
       if (isParseError(e) && opts.parse_mode)
         return chill[method](chatId, input, { ...plain(opts), caption: cap });
+
       if (
         bad &&
         kind === "photo" &&
@@ -341,7 +332,6 @@ export function extendChill(chill, bot) {
     }
   };
 
-  /** chill.sendButtons(m.chat, 'texto', [['✅ Sí', 'accion:si'], ['❌ No', 'accion:no']], m) — ver teclado() */
   chill.sendButtons = (chatId, text, botones = [], quoted, extra = {}) =>
     chill.reply(chatId, text, quoted, { ...teclado(botones), ...extra });
 }

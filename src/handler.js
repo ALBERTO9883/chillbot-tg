@@ -7,6 +7,7 @@ import {
 } from "./print.js";
 import { log, c } from "./colors.js";
 import { AsyncLocalStorage } from "async_hooks";
+import { conIdioma, sinTraducir } from "./idioma.js";
 
 const ADMIN_TTL = 5 * 60_000;
 const DEFAULT_COOLDOWN = 3;
@@ -339,6 +340,13 @@ export function createHandler({ bot, chill, plugins, db }) {
     if (isEdited || old || m.isBot || m.fromMe) return;
 
     const user = db.user(m.sender, m.name);
+
+    return conIdioma(user.lang, () =>
+      procesarMensaje(ctx, m, user, owner, parsed),
+    );
+  }
+
+  async function procesarMensaje(ctx, m, user, owner, parsed) {
     const chat = db.chat(m.chat, m.chatName);
     user.messages++;
     if (m.username) user.username = m.username;
@@ -363,6 +371,7 @@ export function createHandler({ bot, chill, plugins, db }) {
       isAdmin,
       isBotAdmin,
       admins,
+      lang: user.lang || "es",
     };
 
     for (const [name, plugin] of plugins.list()) {
@@ -459,7 +468,10 @@ export function createHandler({ bot, chill, plugins, db }) {
       subidos: 0,
     };
     try {
-      await contextoComando.run(ctxLog, () => plugin.call(chill, m, { ...extra, name, plugin }));
+      const ejecutar = () => plugin.call(chill, m, { ...extra, name, plugin });
+      await contextoComando.run(ctxLog, () =>
+        plugin.traducir === false ? sinTraducir(ejecutar) : ejecutar(),
+      );
       ctxLog.terminado = true;
       if (!ctxLog.subidos && (ctxLog.respuestaError || ctxLog.reaccionError)) {
         ctxLog.subidos = -1;
@@ -556,6 +568,13 @@ export function createHandler({ bot, chill, plugins, db }) {
 
     const owner = isOwner(m.sender);
     const user = db.user(m.sender, m.name);
+
+    return conIdioma(user.lang, () =>
+      procesarBoton(ctx, q, m, base, owner, user, () => answered),
+    );
+  }
+
+  async function procesarBoton(ctx, q, m, base, owner, user, yaRespondido) {
     const chat = m.chat !== undefined ? db.chat(m.chat) : null;
     if (!owner && (user.banned || chat?.isBanned)) return m.answer();
     const { isAdmin, isBotAdmin, admins } = base
@@ -582,7 +601,7 @@ export function createHandler({ bot, chill, plugins, db }) {
       }
       const start = Date.now();
       try {
-        await plugin.onAction.call(chill, m, {
+        const ejecutar = () => plugin.onAction.call(chill, m, {
           chill,
           bot,
           ctx,
@@ -597,7 +616,9 @@ export function createHandler({ bot, chill, plugins, db }) {
           data: q.data,
           match,
           name,
+          lang: user.lang || "es",
         });
+        await (plugin.traducir === false ? sinTraducir(ejecutar) : ejecutar());
         printCommand({
           name,
           command: "botón " + q.data,
@@ -630,7 +651,7 @@ export function createHandler({ bot, chill, plugins, db }) {
       }
       break;
     }
-    if (!answered) await chill.answerCallbackQuery(q.id).catch(() => null);
+    if (!yaRespondido()) await chill.answerCallbackQuery(q.id).catch(() => null);
   }
 
   async function onMyChatMember(ctx) {

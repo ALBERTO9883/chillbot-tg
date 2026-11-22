@@ -5,6 +5,13 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createBot, connect, disconnect, state } from "./src/connection.js";
 import { extendChill } from "./src/chill.js";
+import {
+  transformadorIdioma,
+  sinTraducir,
+  nt,
+  traducir,
+  idiomaActual,
+} from "./src/idioma.js";
 import { PluginManager } from "./src/loader.js";
 import { createHandler, subirLog } from "./src/handler.js";
 import { Database } from "./src/database.js";
@@ -42,6 +49,11 @@ global.db = db;
 const bot = createBot(token);
 const chill = bot.api;
 extendChill(chill, bot);
+chill.config.use(transformadorIdioma);
+chill.sinTraducir = sinTraducir;
+chill.nt = nt;
+chill.traducir = traducir;
+chill.idioma = idiomaActual;
 global.chill = chill;
 
 const plugins = new PluginManager(path.join(__dirname, "plugins"));

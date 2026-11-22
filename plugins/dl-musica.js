@@ -56,8 +56,8 @@ const handler = async (m, { chill, args, usedPrefix, command }) => {
   const audio = r.dlurl || r.m4a;
   if (!audio) throw "❌ La API no devolvió el audio.";
 
-  const info = `${s.emoji} *${r.titulo || "Canción"}*
-👤 ${r.artista || "Desconocido"}${r.album ? `\n💿 ${r.album}` : ""}${r.duracion ? `\n⏱️ ${r.duracion}` : ""}${r.anio ? ` · 📅 ${r.anio}` : ""}`;
+  const info = `${s.emoji} *${r.titulo ? chill.nt(r.titulo) : "Canción"}*
+👤 ${r.artista ? chill.nt(r.artista) : "Desconocido"}${r.album ? `\n💿 ${chill.nt(r.album)}` : ""}${r.duracion ? `\n⏱️ ${r.duracion}` : ""}${r.anio ? ` · 📅 ${r.anio}` : ""}`;
 
   if (r.imagen)
     await chill
