@@ -14,6 +14,7 @@
   <a href="https://grammy.dev"><img src="https://img.shields.io/badge/grammY-1.46-009688?style=for-the-badge&logo=telegram&logoColor=white" alt="grammY"/></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js"/></a>
   <a href="#-licencia"><img src="https://img.shields.io/badge/Licencia-MIT-yellow?style=for-the-badge" alt="MIT"/></a>
+  <a href="https://whatsapp.com/channel/0029Vad0ZL57z4keo3adRt3A"><img src="https://img.shields.io/badge/Canal_de_WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Canal de WhatsApp"/></a>
 </p>
 
 <p align="center">
@@ -240,8 +241,10 @@ Opciones del handler: `owner`, `group`, `private`, `admin`, `botAdmin`, `level`,
       <sub>Creador y desarrollador</sub>
     </td>
     <td align="center">
-      <img src="https://ui-avatars.com/api/?name=Harold+Mendoza&size=140&background=25D366&color=fff&bold=true" width="140" height="140" alt="Harold Mendoza"/><br/>
-      <b>Harold Mendoza</b><br/>
+      <a href="https://github.com/LEVELDEV9883">
+        <img src="https://github.com/LEVELDEV9883.png" width="140" height="140" alt="Harold Mendoza"/><br/>
+        <b>Harold Mendoza</b>
+      </a><br/>
       <sub>Creador</sub>
     </td>
   </tr>
@@ -250,6 +253,11 @@ Opciones del handler: `owner`, `group`, `private`, `admin`, `botAdmin`, `level`,
 ---
 
 ## 📞 Soporte y contacto
+
+<p align="center">
+  📢 Novedades, actualizaciones y avisos en nuestro canal:<br/><br/>
+  <a href="https://whatsapp.com/channel/0029Vad0ZL57z4keo3adRt3A"><img src="https://img.shields.io/badge/Seguir_el_canal_de_WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Canal de WhatsApp de ChillBot"/></a>
+</p>
 
 <p align="center">
   <a href="https://wa.me/50499698072"><img src="https://img.shields.io/badge/Alberto_Acosta-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="WhatsApp Alberto"/></a>
