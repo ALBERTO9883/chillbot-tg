@@ -162,6 +162,11 @@ global.moneda  = 'ChillCoins'
 | `dado [caras]` · `chiste` · `prueba` | Ejemplos de librería |
 | `botones` | Ejemplo de botones interactivos |
 
+### 🎮 Juegos
+| Comando | Descripción |
+|---|---|
+| `juegos` | Te pasa el bot oficial de juegos de ChillBot ([@chilldevai_bot](https://t.me/chilldevai_bot)) |
+
 ### ⭐ Niveles y economía
 | Comando | Descripción |
 |---|---|
