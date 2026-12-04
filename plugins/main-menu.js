@@ -23,6 +23,7 @@ const SECCIONES = [
   ["anime", "🃏", "Anime"],
   ["rpg", "⭐", "Niveles"],
   ["tools", "🧰", "Herramientas"],
+  ["juegos", "🎮", "Juegos"],
   ["group", "👥", "Grupos"],
   ["owner", "👑", "Dueño"],
 ];
