@@ -13,7 +13,7 @@
   <a href="#"><img src="https://img.shields.io/badge/Telegram_Bot-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Bot"/></a>
   <a href="https://grammy.dev"><img src="https://img.shields.io/badge/grammY-1.46-009688?style=for-the-badge&logo=telegram&logoColor=white" alt="grammY"/></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js"/></a>
-  <a href="#-licencia"><img src="https://img.shields.io/badge/Licencia-MIT-yellow?style=for-the-badge" alt="MIT"/></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/Licencia-GPLv3-blue?style=for-the-badge" alt="GPLv3"/></a>
   <a href="https://whatsapp.com/channel/0029Vad0ZL57z4keo3adRt3A"><img src="https://img.shields.io/badge/Canal_de_WhatsApp-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" alt="Canal de WhatsApp"/></a>
 </p>
 
@@ -270,7 +270,20 @@ Opciones del handler: `owner`, `group`, `private`, `admin`, `botAdmin`, `level`,
 
 ## 📄 Licencia
 
-Distribuido bajo la licencia **MIT**. Eres libre de usar, modificar y compartir ChillBot dando crédito a sus autores.
+ChillBot es software libre bajo la **[Licencia Pública General de GNU, versión 3 (GPLv3)](./LICENSE)**.
+
+- ✅ Puedes usarlo, estudiarlo, modificarlo y compartirlo, también con fines comerciales.
+- 📦 Si compartes una versión modificada, tiene que seguir bajo la GPLv3, con su código fuente disponible e indicando qué cambiaste.
+- ✍️ Mantén los avisos de copyright y de la licencia que trae el proyecto.
+- 🔒 Si lo modificas solo para usarlo tú, no tienes que publicar tus cambios: la obligación es al compartir el código con otros.
+- ⚠️ Se entrega "tal cual", sin garantía de ningún tipo.
+
+Esto es un resumen: lo que vale es el texto completo del archivo [`LICENSE`](./LICENSE).
+
+```
+ChillBot · Copyright (C) 2026 Alberto Acosta y Harold Mendoza
+Licencia: GNU General Public License v3.0
+```
 
 <p align="center">
   <sub>Hecho con 🖤 por <b>Alberto Acosta</b> y <b>Harold Mendoza</b> · ChillBot © 2026</sub>
