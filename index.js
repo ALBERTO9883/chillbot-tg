@@ -1,3 +1,21 @@
+/**
+ * ChillBot · Telegram — bot de Telegram por plugins, hecho con grammY.
+ * Copyright (C) 2026 Alberto Acosta y Harold Mendoza
+ *
+ * Este programa es software libre: puedes redistribuirlo y/o modificarlo
+ * bajo los términos de la Licencia Pública General de GNU (GPL), versión 3,
+ * publicada por la Free Software Foundation.
+ *
+ * Este programa se distribuye con la esperanza de que sea útil, pero SIN
+ * NINGUNA GARANTÍA; ni siquiera la garantía implícita de COMERCIABILIDAD o
+ * IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulta la Licencia Pública
+ * General de GNU para más detalles.
+ *
+ * Deberías haber recibido una copia de la Licencia Pública General de GNU
+ * junto con este programa, en el archivo LICENSE. Si no, consulta
+ * <https://www.gnu.org/licenses/>.
+ */
+
 import { fork } from "child_process";
 import path from "path";
 import { fileURLToPath } from "url";
