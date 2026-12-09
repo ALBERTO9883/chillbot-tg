@@ -1,5 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { execFile } from "child_process";
+import { createRequire } from "module";
+import { fileURLToPath } from "url";
 import { InputFile, GrammyError } from "grammy";
 import { waToHtml, splitText } from "./format.js";
 
@@ -132,7 +135,163 @@ export function teclado(botones = []) {
   };
 }
 
+// ── Archivos de más de 50 MB ──
+// La Bot API normal solo deja subir 50 MB. Si en config.js están global.telegramApi
+// (api_id y api_hash de my.telegram.org) y el paquete "telegram" (GramJS), el bot entra por
+// MTProto con su mismo token y sube hasta 2000 MB.
+const LIMITE_BOT_API = 50 * 1024 * 1024;
+const LIMITE_GRANDE = 2000 * 1024 * 1024;
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const requerir = createRequire(import.meta.url);
+
+function apiPropia() {
+  const raiz = process.env.TELEGRAM_API_ROOT || "";
+  return !!raiz && !/api\.telegram\.org/i.test(raiz);
+}
+
+function hayMtproto() {
+  const c = global.telegramApi || {};
+  if (!Number(c.id) || !String(c.hash || "").trim()) return false;
+  try {
+    requerir.resolve("telegram");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const limiteSubida = () =>
+  apiPropia() || hayMtproto() ? LIMITE_GRANDE : LIMITE_BOT_API;
+
+let mtproto = null;
+function clienteMtproto(token) {
+  if (mtproto) return mtproto;
+  mtproto = (async () => {
+    const mod = await import("telegram");
+    const tg = mod.default?.TelegramClient ? mod.default : mod;
+    const archivo = path.join(RAIZ, "datos-mtproto", "sesion.txt");
+    let guardada = "";
+    try {
+      guardada = fs.readFileSync(archivo, "utf8").trim();
+    } catch {}
+    const cliente = new tg.TelegramClient(
+      new tg.sessions.StringSession(guardada),
+      Number(global.telegramApi.id),
+      String(global.telegramApi.hash).trim(),
+      { connectionRetries: 5, receiveUpdates: false },
+    );
+    cliente.setLogLevel?.("error");
+    await cliente.start({ botAuthToken: token });
+    fs.mkdirSync(path.dirname(archivo), { recursive: true });
+    fs.writeFileSync(archivo, cliente.session.save(), { mode: 0o600 });
+    return { cliente, Api: tg.Api };
+  })();
+  mtproto.catch(() => {
+    mtproto = null;
+  });
+  return mtproto;
+}
+
+const sondearVideo = (archivo) =>
+  new Promise((res) =>
+    execFile(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=width,height:format=duration",
+        "-of",
+        "json",
+        archivo,
+      ],
+      { timeout: 30_000 },
+      (e, out) => {
+        if (e) return res(null);
+        try {
+          const j = JSON.parse(out);
+          res({
+            w: j.streams?.[0]?.width,
+            h: j.streams?.[0]?.height,
+            dur: parseFloat(j.format?.duration) || 0,
+          });
+        } catch {
+          res(null);
+        }
+      },
+    ),
+  );
+
+async function enviarGrande(
+  chill,
+  bot,
+  chatId,
+  archivo,
+  nombre,
+  caption,
+  quoted,
+  kind,
+  extra,
+) {
+  const { cliente, Api } = await clienteMtproto(bot.token);
+  const atributos = [
+    new Api.DocumentAttributeFilename({
+      fileName: nombre || path.basename(archivo),
+    }),
+  ];
+  if (kind === "video") {
+    const v = await sondearVideo(archivo);
+    atributos.push(
+      new Api.DocumentAttributeVideo({
+        duration: Math.round(v?.dur || extra.duration || 0),
+        w: v?.w || extra.width || 1280,
+        h: v?.h || extra.height || 720,
+        supportsStreaming: true,
+      }),
+    );
+  }
+  if (kind === "audio" || kind === "voice")
+    atributos.push(
+      new Api.DocumentAttributeAudio({
+        duration: Math.round(extra.duration || 0),
+        title: extra.title,
+        performer: extra.performer,
+        voice: kind === "voice",
+      }),
+    );
+  const p = caption ? prepare(String(caption).slice(0, 1024), {}) : null;
+  const accion =
+    kind === "video"
+      ? "upload_video"
+      : kind === "audio" || kind === "voice"
+        ? "upload_voice"
+        : "upload_document";
+  const latido = setInterval(
+    () => chill.sendChatAction(chatId, accion).catch(() => {}),
+    4500,
+  );
+  try {
+    const msg = await cliente.sendFile(chatId, {
+      file: archivo,
+      caption: p?.text || "",
+      parseMode: p?.extra.parse_mode === "HTML" ? "html" : undefined,
+      replyTo: quoted?.id,
+      forceDocument: kind === "document",
+      supportsStreaming: kind === "video",
+      attributes: atributos,
+      workers: 4,
+    });
+    return { message_id: msg?.id };
+  } finally {
+    clearInterval(latido);
+  }
+}
+
 export function extendChill(chill, bot) {
+  chill.limiteSubida = limiteSubida;
+
   chill.bot = bot;
   chill.teclado = teclado;
 
@@ -288,6 +447,51 @@ export function extendChill(chill, bot) {
     }
     if (ptt && (kind === "audio" || kind === "voice")) kind = "voice";
     if (asDocument) kind = "document";
+
+    const tamano = Buffer.isBuffer(source)
+      ? source.length
+      : typeof source === "string" &&
+          !/^https?:\/\//i.test(source) &&
+          fs.existsSync(source)
+        ? fs.statSync(source).size
+        : 0;
+    if (
+      tamano > LIMITE_BOT_API &&
+      !apiPropia() &&
+      hayMtproto() &&
+      kind !== "photo" &&
+      kind !== "sticker"
+    ) {
+      let archivo = source;
+      let temporal = null;
+      if (Buffer.isBuffer(source)) {
+        fs.mkdirSync(path.join(RAIZ, "tmp"), { recursive: true });
+        temporal = path.join(
+          RAIZ,
+          "tmp",
+          `mt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${sniff(source).ext}`,
+        );
+        fs.writeFileSync(temporal, source);
+        archivo = temporal;
+      }
+      try {
+        return await enviarGrande(
+          chill,
+          bot,
+          chatId,
+          archivo,
+          name || filename,
+          caption,
+          quoted,
+          kind,
+          extra,
+        );
+      } catch (e) {
+        throw `❌ No pude subir el archivo grande: ${e?.errorMessage || e?.message || e}`;
+      } finally {
+        if (temporal) fs.rmSync(temporal, { force: true });
+      }
+    }
     const method = METHODS[kind] || "sendDocument";
 
     let opts = { ...replyTo(quoted), ...extra };
