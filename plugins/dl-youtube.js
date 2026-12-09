@@ -1,9 +1,13 @@
+import fs from "fs";
+import path from "path";
+import { Readable, Transform } from "stream";
+import { pipeline } from "stream/promises";
+import { fileURLToPath } from "url";
 import { chillapi, sacarUrl, limpiarNombre } from "../lib/chillapi.js";
-import { getBuffer, formatBytes, formatNumber } from "../lib/funciones.js";
+import { formatBytes, formatNumber } from "../lib/funciones.js";
 
 const PATRON =
   /https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?\S*v=|shorts\/|live\/|embed\/)|youtu\.be\/)[\w-]{6,}\S*/i;
-const MAX_SUBIDA = 50 * 1024 * 1024;
 const BITRATES = ["128", "192", "320"];
 const CALIDADES = [
   "2160p",
@@ -88,12 +92,52 @@ const descargando = {
   inline_keyboard: [[{ text: "⏳ Descargando…", callback_data: "yt:x" }]],
 };
 
-async function bajar(url) {
+const limiteDe = (chill) => chill.limiteSubida?.() ?? 50 * 1024 * 1024;
+const textoLimite = (chill) => `${Math.round(limiteDe(chill) / 1048576)} MB`;
+const TMP = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "tmp",
+);
+
+async function bajar(url, ext, limite) {
+  let res;
   try {
-    return await getBuffer(url, { timeout: 180_000 });
+    res = await fetch(url, {
+      headers: { "user-agent": "ChillBot/1.0 (bot de Telegram)" },
+      signal: AbortSignal.timeout(20 * 60_000),
+    });
   } catch {
     return null;
   }
+  if (!res.ok || !res.body) return null;
+  const largo = Number(res.headers.get("content-length")) || 0;
+  if (largo > limite) {
+    res.body.cancel().catch(() => {});
+    return { grande: largo };
+  }
+  fs.mkdirSync(TMP, { recursive: true });
+  const archivo = path.join(
+    TMP,
+    `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`,
+  );
+  let total = 0;
+  try {
+    await pipeline(
+      Readable.fromWeb(res.body),
+      new Transform({
+        transform(parte, _, listo) {
+          total += parte.length;
+          listo(total > limite ? new Error("grande") : null, parte);
+        },
+      }),
+      fs.createWriteStream(archivo),
+    );
+  } catch (e) {
+    fs.rmSync(archivo, { force: true });
+    return e.message === "grande" ? { grande: total } : null;
+  }
+  return { archivo, peso: total };
 }
 
 async function infoVideo(id) {
@@ -156,33 +200,43 @@ async function audio(chill, chat, quoted, url, bitrate, conFicha) {
         type: "photo",
       })
       .catch(() => chill.reply(chat, info, quoted));
-  const buf = await bajar(r.dlurl);
-  if (!buf)
+  const d = await bajar(r.dlurl, "mp3", limiteDe(chill));
+  if (!d)
     return chill.reply(chat, conLink(r, "❌ No pude bajar el audio."), quoted);
-  if (buf.length > MAX_SUBIDA)
+  if (d.grande)
     return chill.reply(
       chat,
       conLink(
         r,
-        `📦 El audio pesa ${formatBytes(buf.length)} y Telegram no deja que los bots suban más de 50 MB.`,
+        `📦 El audio pesa ${formatBytes(d.grande)} y Telegram no deja que este bot suba más de ${textoLimite(chill)}.`,
       ),
       quoted,
     );
-  await chill.sendFile(
-    chat,
-    buf,
-    `${limpiarNombre(r.titulo)}.mp3`,
-    conFicha ? "" : info,
-    quoted,
-    {
-      type: "audio",
-      title: r.titulo,
-      performer: r.canal,
-      ...(r.duracion_segundos
-        ? { duration: Math.round(r.duracion_segundos) }
-        : {}),
-    },
-  );
+  try {
+    await chill.sendFile(
+      chat,
+      d.archivo,
+      `${limpiarNombre(r.titulo)}.mp3`,
+      conFicha ? "" : info,
+      quoted,
+      {
+        type: "audio",
+        title: r.titulo,
+        performer: r.canal,
+        ...(r.duracion_segundos
+          ? { duration: Math.round(r.duracion_segundos) }
+          : {}),
+      },
+    );
+  } catch (e) {
+    await chill.reply(
+      chat,
+      conLink(r, typeof e === "string" ? e : "❌ No pude subir el audio."),
+      quoted,
+    );
+  } finally {
+    fs.rmSync(d.archivo, { force: true });
+  }
 }
 
 async function video(chill, chat, quoted, url, calidad, conFicha) {
@@ -196,7 +250,7 @@ async function video(chill, chat, quoted, url, calidad, conFicha) {
     ));
     if (!r?.dlurl) throw "❌ La API no devolvió el video.";
     const peso = aBytes(r.tamano);
-    if (!peso || peso <= MAX_SUBIDA) break;
+    if (!peso || peso <= limiteDe(chill)) break;
   }
   const info = ficha(chill, "🎬", r.titulo, [
     ["CANAL", r.canal],
@@ -204,7 +258,7 @@ async function video(chill, chat, quoted, url, calidad, conFicha) {
     ["CALIDAD", r.calidad],
     ["PESO", r.tamano],
   ]);
-  const grande = `📦 El video pesa ${r.tamano} y Telegram no deja que los bots suban más de 50 MB.`;
+  const grande = `📦 El video pesa ${r.tamano} y Telegram no deja que este bot suba más de ${textoLimite(chill)}.`;
   const aviso = (texto) =>
     conFicha
       ? chill
@@ -218,24 +272,32 @@ async function video(chill, chat, quoted, url, calidad, conFicha) {
           )
           .catch(() => chill.reply(chat, `${info}\n\n${texto}`, quoted))
       : chill.reply(chat, texto, quoted);
-  if (aBytes(r.tamano) > MAX_SUBIDA) return aviso(conLink(r, grande));
-  const buf = await bajar(r.dlurl);
-  if (!buf) return aviso(conLink(r, "❌ No pude bajar el video."));
-  if (buf.length > MAX_SUBIDA) return aviso(conLink(r, grande));
-  await chill.sendFile(
-    chat,
-    buf,
-    `${limpiarNombre(r.titulo)}.mp4`,
-    info,
-    quoted,
-    {
-      type: "video",
-      supports_streaming: true,
-      ...(r.duracion_segundos
-        ? { duration: Math.round(r.duracion_segundos) }
-        : {}),
-    },
-  );
+  if (aBytes(r.tamano) > limiteDe(chill)) return aviso(conLink(r, grande));
+  const d = await bajar(r.dlurl, "mp4", limiteDe(chill));
+  if (!d) return aviso(conLink(r, "❌ No pude bajar el video."));
+  if (d.grande) return aviso(conLink(r, grande));
+  try {
+    await chill.sendFile(
+      chat,
+      d.archivo,
+      `${limpiarNombre(r.titulo)}.mp4`,
+      info,
+      quoted,
+      {
+        type: "video",
+        supports_streaming: true,
+        ...(r.duracion_segundos
+          ? { duration: Math.round(r.duracion_segundos) }
+          : {}),
+      },
+    );
+  } catch (e) {
+    await aviso(
+      conLink(r, typeof e === "string" ? e : "❌ No pude subir el video."),
+    );
+  } finally {
+    fs.rmSync(d.archivo, { force: true });
+  }
 }
 
 async function buscarVideo(q) {

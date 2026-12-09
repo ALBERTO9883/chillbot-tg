@@ -1,11 +1,63 @@
+import fs from "fs";
+import path from "path";
+import { Readable, Transform } from "stream";
+import { pipeline } from "stream/promises";
+import { fileURLToPath } from "url";
 import { chillapi, sacarUrl, limpiarNombre } from "../lib/chillapi.js";
-import { getBuffer, formatBytes } from "../lib/funciones.js";
+import { formatBytes } from "../lib/funciones.js";
 
 const PATRON =
   /https?:\/\/(?:music\.|www\.|m\.)?(?:youtube\.com\/(?:watch\?\S*v=|shorts\/)|youtu\.be\/)[\w-]{6,}\S*/i;
-const MAX_SUBIDA = 50 * 1024 * 1024;
 const BITRATES = ["128", "192", "320"];
 const BUSCAR = ["ytmsearch", "ytmusicsearch", "ytmbuscar"];
+
+const limiteDe = (chill) => chill.limiteSubida?.() ?? 50 * 1024 * 1024;
+const textoLimite = (chill) => `${Math.round(limiteDe(chill) / 1048576)} MB`;
+const TMP = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "tmp",
+);
+
+async function bajar(url, ext, limite) {
+  let res;
+  try {
+    res = await fetch(url, {
+      headers: { "user-agent": "ChillBot/1.0 (bot de Telegram)" },
+      signal: AbortSignal.timeout(20 * 60_000),
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok || !res.body) return null;
+  const largo = Number(res.headers.get("content-length")) || 0;
+  if (largo > limite) {
+    res.body.cancel().catch(() => {});
+    return { grande: largo };
+  }
+  fs.mkdirSync(TMP, { recursive: true });
+  const archivo = path.join(
+    TMP,
+    `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`,
+  );
+  let total = 0;
+  try {
+    await pipeline(
+      Readable.fromWeb(res.body),
+      new Transform({
+        transform(parte, _, listo) {
+          total += parte.length;
+          listo(total > limite ? new Error("grande") : null, parte);
+        },
+      }),
+      fs.createWriteStream(archivo),
+    );
+  } catch (e) {
+    fs.rmSync(archivo, { force: true });
+    return e.message === "grande" ? { grande: total } : null;
+  }
+  return { archivo, peso: total };
+}
 
 const corto = (s, n) => {
   const t = String(s ?? "").trim();
@@ -75,29 +127,34 @@ async function descargar(m, chill, url, bitrate) {
   const vence = r.vence_en_minutos
     ? ` (vence en ${r.vence_en_minutos} min)`
     : "";
-  let buf = null;
-  try {
-    buf = await getBuffer(r.dlurl, { timeout: 180_000 });
-  } catch {}
-  if (!buf)
+  const d = await bajar(r.dlurl, "mp3", limiteDe(chill));
+  if (!d)
     return m.reply(
       `❌ No pude bajar el audio.\n\n🔗 Descárgalo aquí${vence}:\n${r.dlurl}`,
     );
-  if (buf.length > MAX_SUBIDA)
+  if (d.grande)
     return m.reply(
-      `📦 El audio pesa ${formatBytes(buf.length)} y Telegram no deja que los bots suban más de 50 MB.\n\n🔗 Descárgalo aquí${vence}:\n${r.dlurl}`,
+      `📦 El audio pesa ${formatBytes(d.grande)} y Telegram no deja que este bot suba más de ${textoLimite(chill)}.\n\n🔗 Descárgalo aquí${vence}:\n${r.dlurl}`,
     );
   const nombre = limpiarNombre(
     `${r.artista ? r.artista + " - " : ""}${r.titulo}`,
   );
-  await chill.sendFile(m.chat, buf, `${nombre}.mp3`, "", m, {
-    type: "audio",
-    title: r.titulo,
-    performer: r.artista,
-    ...(r.duracion_segundos
-      ? { duration: Math.round(r.duracion_segundos) }
-      : {}),
-  });
+  try {
+    await chill.sendFile(m.chat, d.archivo, `${nombre}.mp3`, "", m, {
+      type: "audio",
+      title: r.titulo,
+      performer: r.artista,
+      ...(r.duracion_segundos
+        ? { duration: Math.round(r.duracion_segundos) }
+        : {}),
+    });
+  } catch (e) {
+    await m.reply(
+      `${typeof e === "string" ? e : "❌ No pude subir el audio."}\n\n🔗 Descárgalo aquí${vence}:\n${r.dlurl}`,
+    );
+  } finally {
+    fs.rmSync(d.archivo, { force: true });
+  }
 }
 
 const handler = async (m, { chill, args, text, usedPrefix, command }) => {
