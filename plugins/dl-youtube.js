@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { execFile } from "child_process";
 import { Readable, Transform } from "stream";
 import { pipeline } from "stream/promises";
 import { fileURLToPath } from "url";
@@ -239,6 +240,73 @@ async function audio(chill, chat, quoted, url, bitrate, conFicha) {
   }
 }
 
+const faltan = new Set();
+const ejecutar = (programa, args, timeout) =>
+  new Promise((res) =>
+    execFile(programa, args, { timeout, maxBuffer: 1 << 20 }, (e, out) => {
+      if (e?.code === "ENOENT" && !faltan.size) {
+        faltan.add(programa);
+        console.log(
+          `⚠️  No encontré ffmpeg: los videos de YouTube pueden salir con duración 0:00. Instala ffmpeg en el servidor.`,
+        );
+      }
+      res(e ? null : String(out));
+    }),
+  );
+
+async function arreglarVideo(archivo) {
+  const listo = archivo.replace(/\.mp4$/, "") + "-ok.mp4";
+  const ok = await ejecutar(
+    "ffmpeg",
+    [
+      "-v",
+      "error",
+      "-y",
+      "-i",
+      archivo,
+      "-map",
+      "0:v?",
+      "-map",
+      "0:a?",
+      "-c",
+      "copy",
+      "-movflags",
+      "+faststart",
+      listo,
+    ],
+    15 * 60_000,
+  );
+  if (ok !== null && fs.existsSync(listo) && fs.statSync(listo).size > 0)
+    fs.renameSync(listo, archivo);
+  else fs.rmSync(listo, { force: true });
+  const out = await ejecutar(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "v:0",
+      "-show_entries",
+      "stream=width,height:format=duration",
+      "-of",
+      "json",
+      archivo,
+    ],
+    60_000,
+  );
+  try {
+    const j = JSON.parse(out);
+    const v = j.streams?.[0] || {};
+    const duracion = Math.round(parseFloat(j.format?.duration) || 0);
+    return {
+      ...(v.width && v.height ? { width: v.width, height: v.height } : {}),
+      ...(duracion ? { duration: duracion } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 async function video(chill, chat, quoted, url, calidad, conFicha) {
   const pedidas = calidad ? [calidad] : ["720p", "480p", "360p"];
   let r;
@@ -277,6 +345,7 @@ async function video(chill, chat, quoted, url, calidad, conFicha) {
   if (!d) return aviso(conLink(r, "❌ No pude bajar el video."));
   if (d.grande) return aviso(conLink(r, grande));
   try {
+    const medidas = await arreglarVideo(d.archivo);
     await chill.sendFile(
       chat,
       d.archivo,
@@ -289,6 +358,7 @@ async function video(chill, chat, quoted, url, calidad, conFicha) {
         ...(r.duracion_segundos
           ? { duration: Math.round(r.duracion_segundos) }
           : {}),
+        ...medidas,
       },
     );
   } catch (e) {
