@@ -7,7 +7,12 @@ const handler = async (m) => {
     {
       reply_markup: {
         inline_keyboard: [
-          [{ text: "🎮 Ir a jugar", url: `https://t.me/${BOT_JUEGOS}` }],
+          [
+            {
+              text: `🎮 Ir al bot de juegos (@${BOT_JUEGOS})`,
+              url: `https://t.me/${BOT_JUEGOS}`,
+            },
+          ],
         ],
       },
     },

@@ -1,4 +1,5 @@
 import { fetchJson } from "../lib/funciones.js";
+import { chillapi } from "../lib/chillapi.js";
 
 const WMO = {
   0: ["☀️", "Despejado"],
@@ -31,9 +32,48 @@ const WMO = {
   99: ["⛈️", "Tormenta fuerte con granizo"],
 };
 
-const handler = async (m, { text, usedPrefix, command }) => {
+function deLaApi(chill, r) {
+  const a = r.actual || {};
+  const lugar = [r.region, r.pais].filter(Boolean).join(", ");
+  const datos = [
+    ["ESTADO", a.descripcion],
+    ["TEMPERATURA", a.temperatura],
+    ["SENSACIÓN", a.sensacion],
+    ["HUMEDAD", a.humedad],
+    ["VIENTO", a.viento],
+    ["LLUVIA", a.lluvia],
+    [
+      "SOL",
+      r.amanecer && r.atardecer && `🌅 ${r.amanecer} · 🌇 ${r.atardecer}`,
+    ],
+  ]
+    .filter(([, v]) => v)
+    .map(([k, v]) => `- \`${k}\` ${chill.nt(String(v))}`)
+    .join("\n");
+  const dias = (r.pronostico || [])
+    .map(
+      (p) =>
+        `- \`${String(p.dia || p.fecha || "").toUpperCase()}\` ${p.emoji || ""} ${chill.nt(p.descripcion || "")} · 🔺 ${p.maxima} · 🔻 ${p.minima}${p.prob_lluvia ? ` · ☔ ${p.prob_lluvia}` : ""}`,
+    )
+    .join("\n");
+  return (
+    `${a.emoji || "🌡️"} *Clima en ${chill.nt(r.ciudad)}*\n🗺️ ${chill.nt(lugar)}${r.hora_local ? ` · 🕒 ${r.hora_local}` : ""}\n\n${datos}` +
+    (dias ? `\n\n📅 *Pronóstico*\n${dias}` : "")
+  );
+}
+
+const handler = async (m, { chill, text, usedPrefix, command }) => {
   if (!text)
     throw `✳️ Escribe una ciudad.\n📌 Ejemplo: *${usedPrefix + command} Madrid*`;
+
+  let r = null;
+  try {
+    ({ resultado: r } = await chillapi("/api/tools/clima", {
+      ciudad: text,
+      dias: 3,
+    }));
+  } catch {}
+  if (r?.actual) return m.reply(deLaApi(chill, r));
 
   const geo = await fetchJson(
     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(text)}&count=1&language=es&format=json`,

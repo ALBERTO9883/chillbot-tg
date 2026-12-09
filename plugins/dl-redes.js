@@ -11,6 +11,7 @@ import { waToHtml } from "../src/format.js";
 const CFG = {
   tiktok: {
     ruta: "/api/descargas/tiktok",
+    respaldo: "/api/descargas/tiktok2",
     patron: /https?:\/\/\S*tiktok\.com\/\S+/i,
     emoji: "🎵",
     nombre: "TikTok",
@@ -114,7 +115,21 @@ const handler = async (m, { chill, args, usedPrefix, command }) => {
       { timeout: 120_000 },
     ));
   } catch (e) {
-    throw typeof e === "string" ? `${e}\n_(falló la API: ${cfg.ruta})_` : e;
+    if (!cfg.respaldo)
+      throw typeof e === "string" ? `${e}\n_(falló la API: ${cfg.ruta})_` : e;
+  }
+  if (cfg.respaldo && !(r?.medios || []).some((x) => x.url)) {
+    try {
+      ({ resultado: r } = await chillapi(
+        cfg.respaldo,
+        { url },
+        { timeout: 120_000 },
+      ));
+    } catch (e) {
+      throw typeof e === "string"
+        ? `${e}\n_(fallaron las APIs: ${cfg.ruta} y ${cfg.respaldo})_`
+        : e;
+    }
   }
 
   if (key === "pinterest") {
@@ -134,9 +149,14 @@ const handler = async (m, { chill, args, usedPrefix, command }) => {
     throw "❌ No encontré nada para descargar (¿la publicación es privada?).";
 
   if (key === "tiktok") {
-    const stats = r.stats
-      ? `\n❤️ ${r.stats.likes} · 💬 ${r.stats.comentarios} · 👁️ ${r.stats.vistas}`
-      : "";
+    const partes = r.stats
+      ? [
+          r.stats.likes && `❤️ ${r.stats.likes}`,
+          r.stats.comentarios && `💬 ${r.stats.comentarios}`,
+          r.stats.vistas && `👁️ ${r.stats.vistas}`,
+        ].filter(Boolean)
+      : [];
+    const stats = partes.length ? `\n${partes.join(" · ")}` : "";
     const cap = `${cfg.emoji} *TikTok*${r.autor ? `\n👤 ${nt(r.autor)}` : ""}${r.titulo ? `\n📝 ${nt(r.titulo.slice(0, 300))}` : ""}${stats}`;
     const video =
       medios.find((x) => /HD/.test(x.calidad)) ||

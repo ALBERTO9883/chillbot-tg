@@ -5,7 +5,7 @@ const handler = async (m, { chill, text, args, usedPrefix, command }) => {
   if (!text)
     throw `✳️ Escribe qué buscar.\n📌 Ejemplo: *${usedPrefix + command} ${command === "minecraft" ? "casa moderna" : "daft punk"}*`;
 
-  if (/^(youtube|yts|ytsearch|yt)$/.test(command)) {
+  if (/^(yts|ytsearch)$/.test(command)) {
     const { resultados } = await chillapi("/api/buscar/youtube", {
       q: text,
       limite: 8,
@@ -15,9 +15,23 @@ const handler = async (m, { chill, text, args, usedPrefix, command }) => {
       (r, i) =>
         `*${i + 1}. ${chill.nt(r.titulo)}*\n   📺 ${chill.nt(r.canal?.nombre || "")}${r.canal?.verificado ? " ✅" : ""}\n   ⏱️ ${r.duracion} · 👁️ ${r.vistasTexto || formatNumber(r.vistas)} · 📅 ${r.publicado}\n   🔗 ${r.url}`,
     );
-    return m.reply(`▶️ *YouTube:* ${chill.nt(text)}\n\n${lista.join("\n\n")}`, {
-      link_preview_options: { is_disabled: true },
-    });
+    const botones = resultados
+      .map((r, i) => ({ r, n: i + 1 }))
+      .filter((x) => /^[\w-]{11}$/.test(x.r.id || ""))
+      .map((x) => ({
+        text: `⬇️ ${x.n}. ${String(x.r.titulo).slice(0, 18)}`,
+        callback_data: `yt:c:${x.r.id}`,
+      }));
+    const filas = [];
+    for (let i = 0; i < botones.length; i += 2)
+      filas.push(botones.slice(i, i + 2));
+    return m.reply(
+      `▶️ *YouTube:* ${chill.nt(text)}\n\n${lista.join("\n\n")}\n\n💡 _Toca un botón para descargarlo, o usa ${usedPrefix}youtube <enlace>_`,
+      {
+        link_preview_options: { is_disabled: true },
+        ...(filas.length ? { reply_markup: { inline_keyboard: filas } } : {}),
+      },
+    );
   }
 
   if (command === "minecraft" || command === "mcpe") {
@@ -102,16 +116,14 @@ const handler = async (m, { chill, text, args, usedPrefix, command }) => {
 };
 
 handler.help = [
-  "youtube <texto>",
+  "ytsearch <texto>",
   "minecraft [tipo] <texto>",
   "stickerlybuscar <texto>",
 ];
 handler.tags = ["search"];
 handler.command = [
-  "youtube",
   "yts",
   "ytsearch",
-  "yt",
   "minecraft",
   "mcpe",
   "pinterestbuscar",
