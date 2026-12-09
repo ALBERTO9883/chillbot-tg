@@ -119,6 +119,10 @@ global.moneda  = 'ChillCoins'
 ### 📥 Descargas
 | Comando | Descripción |
 |---|---|
+| `youtube <enlace>` | Foto del video con botones para bajarlo en video (eliges la calidad) o en audio (128, 192 o 320 kbps) |
+| `play <canción o enlace>` | Busca en YouTube y manda el audio directo · `play2` manda el video |
+| `ytmp3 <enlace> [128\|192\|320]` · `ytmp4 <enlace> [calidad]` | Audio o video de YouTube directo |
+| `x <url>` | Videos de X (Twitter) |
 | `tiktok <url>` | Descarga videos, fotos o audio de TikTok (sin marca de agua) |
 | `instagram <url>` | Posts, reels y carruseles de Instagram |
 | `facebook <url>` | Videos y reels de Facebook (mejor calidad disponible) |
@@ -135,12 +139,14 @@ global.moneda  = 'ChillCoins'
 | `spotifybuscar <texto>` | Busca canciones en Spotify |
 | `deezerbuscar <texto>` | Busca canciones en Deezer |
 | `applebuscar <texto>` | Busca canciones en Apple Music |
-| `letra <canción>` | Letra de una canción |
+| `ytmusic <enlace>` | Descarga la canción de YouTube Music + portada |
+| `ytmsearch <texto>` | Busca canciones en YouTube Music |
+| `letra <canción o enlace>` | Letra de una canción (también con el enlace de Spotify) |
 
 ### 🔎 Búsquedas
 | Comando | Descripción |
 |---|---|
-| `youtube <texto>` | Busca videos en YouTube |
+| `ytsearch <texto>` | Busca videos en YouTube, con botones para descargarlos |
 | `minecraft [tipo] <texto>` | Addons, texturas, skins y mapas de Bedrock |
 | `pinterestbuscar <texto>` | Imágenes de Pinterest |
 | `stickerlybuscar <texto>` | Packs de Sticker.ly |
@@ -160,6 +166,11 @@ global.moneda  = 'ChillCoins'
 | `traducir <texto>` · `traducir <idioma> <texto>` | Traduce texto (o responde a un mensaje) |
 | `semoji <emoji>` | El emoji en 14 estilos (Apple, Google, Samsung…) |
 | `animoji <emoji>` | Versión animada del emoji |
+| `emojimix <emoji>+<emoji>` | Mezcla dos emojis en un sticker |
+| `qr <texto>` | Crea un código QR |
+| `ssweb <enlace> [completa] [movil]` | Captura de pantalla de una página web |
+| `clima <ciudad>` | Clima actual y pronóstico de 3 días |
+| `direccion <país>` | Dirección inventada de un país, para pruebas |
 | `dado [caras]` · `chiste` · `prueba` | Ejemplos de librería |
 | `botones` | Ejemplo de botones interactivos |
 
