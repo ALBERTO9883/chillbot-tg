@@ -109,6 +109,11 @@ global.moneda  = 'ChillCoins'
 1. Pon tu **token** en `global.token` (o en la variable de entorno `BOT_TOKEN`).
 2. Arranca el bot, escríbele **`/id`** y copia tu ID en `global.owner`.
 3. Pon tus imágenes del menú en `media/menu/` (jpg, png o webp).
+4. **Videos y audios de más de 50 MB (opcional):** Telegram solo deja que los bots suban 50 MB por la Bot API normal. Para subir hasta 2000 MB, saca tu `api_id` y `api_hash` en [my.telegram.org](https://my.telegram.org) (*API development tools*) y ponlos en `config.js`:
+   ```js
+   global.telegramApi = { id: '12345678', hash: 'tu_api_hash' }
+   ```
+   El bot entra con su mismo token por MTProto (paquete `telegram`, ya viene en `package.json`) y guarda su sesión en `datos-mtproto/`. **No subas esa carpeta ni tus claves a GitHub.** Sin esto, los archivos de más de 50 MB llegan como enlace de descarga.
 
 ---
 

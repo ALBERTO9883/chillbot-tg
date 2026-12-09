@@ -1,6 +1,9 @@
 // Token que te da @BotFather (también puedes usar la variable de entorno BOT_TOKEN)
 global.token = process.env.BOT_TOKEN || "PEGA_AQUI_TU_TOKEN";
 
+// Para mandar archivos de más de 50 MB (hasta 2000 MB): api_id y api_hash de https://my.telegram.org
+global.telegramApi = { id: "", hash: "" };
+
 // Dueños del bot: [ID numérico de Telegram, 'Nombre']
 // Para saber tu ID, escríbele /id al bot.
 global.owner = [[123456789, "Tu nombre"]];
