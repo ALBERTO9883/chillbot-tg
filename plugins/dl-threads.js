@@ -6,8 +6,7 @@ import { fileURLToPath } from "url";
 import { chillapi, sacarUrl } from "../lib/chillapi.js";
 import { formatBytes, formatNumber } from "../lib/funciones.js";
 
-const PATRON =
-  /https?:\/\/(?:www\.)?threads\.(?:com|net)\/@[\w.]+\/post\/[\w-]+\S*/i;
+const PATRON = /https?:\/\/(?:www\.)?threads\.(?:com|net)\/\S+/i;
 const limiteDe = (chill) => chill.limiteSubida?.() ?? 50 * 1024 * 1024;
 const textoLimite = (chill) => `${Math.round(limiteDe(chill) / 1048576)} MB`;
 const TMP = path.join(
