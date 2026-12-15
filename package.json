@@ -1,13 +1,67 @@
 {
   "name": "chillbot-telegram",
   "version": "1.0.0",
-  "description": "ChillBot para Telegram: bot por plugins hecho con grammY, al estilo de los bots de WhatsApp",
+  "description": "ChillBot para Telegram: bot multifunción en español por plugins con grammY. Descargas de YouTube, TikTok, Instagram, X, Threads y Spotify, música, stickers, juegos, economía y niveles. Se instala en Termux, PC, VPS o Pterodactyl.",
+  "keywords": [
+    "chillbot",
+    "chillbot-telegram",
+    "telegram",
+    "telegram-bot",
+    "bot-de-telegram",
+    "bot-telegram",
+    "telegram-bot-espanol",
+    "bot-en-espanol",
+    "grammy",
+    "grammyjs",
+    "nodejs",
+    "javascript",
+    "plugins",
+    "bot-por-plugins",
+    "multi-device",
+    "termux",
+    "termux-bot",
+    "pterodactyl",
+    "youtube-downloader",
+    "tiktok-downloader",
+    "instagram-downloader",
+    "twitter-downloader",
+    "threads-downloader",
+    "spotify",
+    "descargas",
+    "musica",
+    "stickers",
+    "juegos",
+    "economia",
+    "niveles",
+    "rpg",
+    "chillvanta"
+  ],
+  "homepage": "https://github.com/ALBERTO9883/chillbot-tg#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ALBERTO9883/chillbot-tg.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ALBERTO9883/chillbot-tg/issues"
+  },
+  "author": "Alberto Acosta (https://github.com/ALBERTO9883)",
+  "contributors": [
+    "LEVELDEV9883 (https://github.com/LEVELDEV9883)"
+  ],
   "owner": "Alberto :)",
+  "license": "GPL-3.0",
   "type": "module",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "node main.js"
+    "dev": "node main.js",
+    "actualizar": "git pull && npm install",
+    "update": "git pull && npm install",
+    "pm2": "pm2 start index.js --name chillbot && pm2 save",
+    "pm2:logs": "pm2 logs chillbot",
+    "pm2:reiniciar": "pm2 restart chillbot",
+    "pm2:parar": "pm2 stop chillbot",
+    "limpiar": "node -e \"require('fs').rmSync('tmp',{recursive:true,force:true})\""
   },
   "engines": {
     "node": ">=20"
